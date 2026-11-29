@@ -60,7 +60,14 @@ async def get_log_channel(guild, create_if_missing=False):
             guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True)
         }
         channel = await guild.create_text_channel(LOG_CHANNEL_NAME, overwrites=overwrites)
-        await channel.send(embed=discord.Embed(description="🛡️ **Guardian Logs Initialized.** This channel will now receive all security and moderation alerts.", color=0x2b2d31))
+        
+        # --- THANK YOU MESSAGE ON CREATION ---
+        embed = discord.Embed(
+            title="🛡️ Guardian Logs Initialized",
+            description="Thank you for using Guardian. This channel will now automatically log all security alerts, automod actions, and anti-nuke triggers.",
+            color=0x2b2d31
+        )
+        await channel.send(embed=embed)
         return channel
     except discord.Forbidden:
         return None
@@ -77,7 +84,6 @@ def parse_duration(duration_str: str):
     return None
 
 async def send_log(guild, action: str, offender, moderator: discord.Member, duration: str = None, reason: str = "No reason provided"):
-    # Will only send if the channel exists (doesn't create it)
     log_channel = await get_log_channel(guild, create_if_missing=False)
     if not log_channel: return
 
@@ -109,32 +115,12 @@ class AutomodView(discord.ui.View):
             return False
         return True
 
-    @discord.ui.button(label="Toggle Status", style=discord.ButtonStyle.primary)
+    # ONLY BUTTON LEFT IS TOGGLE
+    @discord.ui.button(label="Enable / Disable Automod", style=discord.ButtonStyle.primary)
     async def toggle_status(self, interaction: discord.Interaction, button: discord.ui.Button):
         if self.guild.id not in guild_settings: guild_settings[self.guild.id] = DEFAULT_SETTINGS.copy()
         guild_settings[self.guild.id]["enabled"] = not guild_settings[self.guild.id]["enabled"]
         button.style = discord.ButtonStyle.success if guild_settings[self.guild.id]["enabled"] else discord.ButtonStyle.danger
-        await interaction.response.edit_message(embed=get_automod_embed(self.guild), view=self)
-
-    @discord.ui.button(label="Toggle Punishment", style=discord.ButtonStyle.secondary)
-    async def change_punish(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if self.guild.id not in guild_settings: guild_settings[self.guild.id] = DEFAULT_SETTINGS.copy()
-        current = guild_settings[self.guild.id]["punishment"]
-        guild_settings[self.guild.id]["punishment"] = "ban" if current == "timeout" else "timeout"
-        await interaction.response.edit_message(embed=get_automod_embed(self.guild), view=self)
-
-    @discord.ui.select(
-        placeholder="Set Ban Strikes...",
-        options=[
-            discord.SelectOption(label="1 Strike", value="1"),
-            discord.SelectOption(label="2 Strikes", value="2"),
-            discord.SelectOption(label="3 Strikes", value="3"),
-            discord.SelectOption(label="5 Strikes", value="5"),
-        ]
-    )
-    async def set_strikes(self, interaction: discord.Interaction, select: discord.ui.Select):
-        if self.guild.id not in guild_settings: guild_settings[self.guild.id] = DEFAULT_SETTINGS.copy()
-        guild_settings[self.guild.id]["strikes"] = int(select.values[0])
         await interaction.response.edit_message(embed=get_automod_embed(self.guild), view=self)
 
 # --- EMBEDS ---
@@ -146,9 +132,9 @@ def get_automod_embed(guild):
     punish_text = "Ban" if settings["punishment"] == "ban" else "Timeout (28 Days)"
     
     embed = discord.Embed(
-        title="🛡️ Security & Automod Configuration",
+        title="🛡️ Guardian Security Configuration",
         description=f"Automod is currently **{status_text}** for **{guild.name}**.\n\n"
-                    f"**Active Functions:**\n"
+                    f"**Functions:**\n"
                     f"› Image Scam Detection (Loaded: {len(KNOWN_SCAM_HASHES)} hashes)\n"
                     f"› Text Spam Filter (Check My Bio)\n"
                     f"› Suspicious Join Alerts (< 60 days)\n"
@@ -158,7 +144,7 @@ def get_automod_embed(guild):
                     f"› **Auto-Ban Threshold:** {settings['strikes']} strikes",
         color=status_color
     )
-    embed.set_footer(text="Use the buttons below to configure.")
+    embed.set_footer(text="Use the button below to turn the system on or off.")
     return embed
 
 # --- COMMANDS ---
