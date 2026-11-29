@@ -1,9 +1,8 @@
 // language: JavaScript, file: index.js
 require('dotenv').config();
-const { Client, GatewayIntentBits, PermissionsBitField, ChannelType, EmbedBuilder, Colors } = require('discord.js');
+const { Client, GatewayIntentBits, PermissionsBitField, ChannelType, EmbedBuilder } = require('discord.js');
 
-// --- PASTE YOUR SERVER ID HERE ---
-const GUILD_ID = "123456789012345678"; 
+const GUILD_ID = "PASTE_YOUR_SERVER_ID_HERE"; 
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
@@ -12,16 +11,13 @@ client.once('clientReady', async () => {
     
     try {
         const guild = client.guilds.cache.get(GUILD_ID);
-        if (!guild) {
-            console.log(`[-] Bot is not in the server with ID: ${GUILD_ID}`);
-            return;
-        }
+        if (!guild) return console.log(`[-] Bot not in server ${GUILD_ID}`);
 
         await guild.commands.create({
             name: 'build',
             description: 'Build a complete Discord server',
         });
-        console.log(`[+] /build command registered to guild: ${guild.name}`);
+        console.log(`[+] /build registered to guild.`);
     } catch (error) {
         console.error(error);
     }
@@ -45,15 +41,15 @@ client.on('interactionCreate', async interaction => {
         const msg = await interaction.editReply({ embeds: [embed] });
 
         try {
-            // 1. CREATE ROLES (Fixed Colors and Permissions syntax)
-            await guild.roles.create({ name: 'Admin', colors: [Colors.Red], hoist: true });
-            await guild.roles.create({ name: 'Moderator', colors: [Colors.Blue], hoist: true });
+            // 1. CREATE ROLES (Raw Hex Colors)
+            await guild.roles.create({ name: 'Admin', colors: [0xFF0000], hoist: true });
+            await guild.roles.create({ name: 'Moderator', colors: [0x0000FF], hoist: true });
             
             const mutePerms = new PermissionsBitField();
             mutePerms.remove(PermissionsBitField.Flags.SendMessages);
             await guild.roles.create({ 
                 name: 'Muted', 
-                colors: [Colors.DarkGrey], 
+                colors: [0x36393F], 
                 permissions: mutePerms
             });
 
@@ -88,21 +84,21 @@ client.on('interactionCreate', async interaction => {
                 const rulesEmbed = new EmbedBuilder()
                     .setTitle('📜 Server Rules')
                     .setDescription('1. Be respectful.\n2. No spam.\n3. Have fun.')
-                    .setColor(Colors.Green);
+                    .setColor(0x00FF00);
                 await rulesChannel.send({ embeds: [rulesEmbed] });
             }
 
             // DONE
             embed.setTitle('✅ BUILD COMPLETE')
                  .setDescription('Your server has been generated successfully.')
-                 .setColor(Colors.Green);
+                 .setColor(0x00FF00);
             await msg.edit({ embeds: [embed] });
 
         } catch (error) {
             console.error(error);
             embed.setTitle('❌ BUILD FAILED')
                  .setDescription(`An error occurred: ${error.message}`)
-                 .setColor(Colors.Red);
+                 .setColor(0xFF0000);
             await msg.edit({ embeds: [embed] });
         }
     }
