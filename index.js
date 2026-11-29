@@ -2,25 +2,23 @@
 require('dotenv').config();
 const { Client, GatewayIntentBits, PermissionsBitField, ChannelType, EmbedBuilder } = require('discord.js');
 
-const GUILD_ID = "PASTE_YOUR_SERVER_ID_HERE"; 
-
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
-client.once('clientReady', async () => {
-    console.log(`[*] Logged in as ${client.user.tag}`);
-    
+// When the bot joins a new server, instantly register /build to that server
+client.on('guildCreate', async (guild) => {
     try {
-        const guild = client.guilds.cache.get(GUILD_ID);
-        if (!guild) return console.log(`[-] Bot not in server ${GUILD_ID}`);
-
         await guild.commands.create({
             name: 'build',
             description: 'Build a complete Discord server',
         });
-        console.log(`[+] /build registered to guild.`);
+        console.log(`[+] /build registered to new guild: ${guild.name}`);
     } catch (error) {
-        console.error(error);
+        console.error(`[-] Failed to register command in ${guild.name}:`, error);
     }
+});
+
+client.once('clientReady', () => {
+    console.log(`[*] Logged in as ${client.user.tag}`);
 });
 
 client.on('interactionCreate', async interaction => {
@@ -41,7 +39,7 @@ client.on('interactionCreate', async interaction => {
         const msg = await interaction.editReply({ embeds: [embed] });
 
         try {
-            // 1. CREATE ROLES (Raw Hex Colors)
+            // 1. CREATE ROLES
             await guild.roles.create({ name: 'Admin', colors: [0xFF0000], hoist: true });
             await guild.roles.create({ name: 'Moderator', colors: [0x0000FF], hoist: true });
             
@@ -61,17 +59,14 @@ client.on('interactionCreate', async interaction => {
             const generalCat = await guild.channels.create({ name: 'GENERAL', type: ChannelType.GuildCategory });
             const voiceCat = await guild.channels.create({ name: 'VOICE', type: ChannelType.GuildCategory });
 
-            // Info Channels
             await guild.channels.create({ name: 'rules', type: ChannelType.GuildText, parent: infoCat.id });
             await guild.channels.create({ name: 'announcements', type: ChannelType.GuildText, parent: infoCat.id });
             await guild.channels.create({ name: 'welcome', type: ChannelType.GuildText, parent: infoCat.id });
 
-            // General Channels
             await guild.channels.create({ name: 'general-chat', type: ChannelType.GuildText, parent: generalCat.id });
             await guild.channels.create({ name: 'media', type: ChannelType.GuildText, parent: generalCat.id });
             await guild.channels.create({ name: 'bots', type: ChannelType.GuildText, parent: generalCat.id });
 
-            // Voice Channels
             await guild.channels.create({ name: 'General VC', type: ChannelType.GuildVoice, parent: voiceCat.id });
             await guild.channels.create({ name: 'Gaming VC', type: ChannelType.GuildVoice, parent: voiceCat.id });
 
@@ -88,7 +83,6 @@ client.on('interactionCreate', async interaction => {
                 await rulesChannel.send({ embeds: [rulesEmbed] });
             }
 
-            // DONE
             embed.setTitle('✅ BUILD COMPLETE')
                  .setDescription('Your server has been generated successfully.')
                  .setColor(0x00FF00);
