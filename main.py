@@ -1,20 +1,20 @@
 # language: Python, file: main.py
-# Requires: discord.py google-generativeai
+# Requires: discord.py aiohttp
 
 import os
 import json
 import asyncio
+import aiohttp
 import discord
 from discord import app_commands
 from discord.ext import commands
-import google.generativeai as genai
 
-# --- CONFIGURATION ---
 DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 
-genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel('gemini-1.5-flash')
+# --- THE FIX: Swapped to a currently supported model ---
+GEMINI_MODEL = "gemini-2.5-flash" 
+GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
 
 class AIBuilderBot(commands.Bot):
     def __init__(self):
@@ -35,7 +35,6 @@ class AIBuilderBot(commands.Bot):
 
 bot = AIBuilderBot()
 
-# The dropdown menu for server types
 class BuildSelect(discord.ui.Select):
     def __init__(self):
         options = [
@@ -52,7 +51,6 @@ class BuildSelect(discord.ui.Select):
         guild = interaction.guild
         build_type = self.values[0]
 
-        # Initial Embed
         embed = discord.Embed(
             title="🏗️ NEXUS SERVER BUILDER",
             description=f"🧠 **AI is generating a {build_type} layout...**\n\n*Please wait...*",
@@ -60,10 +58,9 @@ class BuildSelect(discord.ui.Select):
         )
         msg = await interaction.followup.send(embed=embed)
 
-        # 1. Ask AI for the layout
         prompt = f"""
         Generate a JSON layout for a Discord server based on this theme: {build_type}.
-        Do not include markdown formatting. Just output raw JSON.
+        Do not include markdown formatting or backticks. Just output raw JSON.
         The JSON must follow this exact structure:
         {{
             "roles": ["RoleName1", "RoleName2"],
@@ -76,17 +73,29 @@ class BuildSelect(discord.ui.Select):
         }}
         """
         
+        payload = {
+            "contents": [{
+                "parts": [{"text": prompt}]
+            }]
+        }
+        
         try:
-            response = model.generate_content(prompt)
-            # Clean the response in case the AI adds markdown
-            raw_json = response.text.replace("```json", "").replace("```", "").strip()
-            layout = json.loads(raw_json)
+            async with aiohttp.ClientSession() as session:
+                async with session.post(GEMINI_URL, json=payload) as resp:
+                    if resp.status != 200:
+                        # If it fails, get the error text to see why
+                        error_text = await resp.text()
+                        raise Exception(f"API {resp.status}: {error_text}")
+                    
+                    data = await resp.json()
+                    raw_json = data["candidates"][0]["content"]["parts"][0]["text"]
+                    raw_json = raw_json.replace("```json", "").replace("```", "").strip()
+                    layout = json.loads(raw_json)
         except Exception as e:
             embed.description = f"❌ **AI Failed to generate layout:** {str(e)}"
             embed.color = discord.Color.red()
             return await msg.edit(embed=embed)
 
-        # 2. Build the layout
         embed.description = "⏳ **Building your server...**\n\n🛡️ Creating roles...\n📁 Creating categories...\n💬 Creating channels..."
         await msg.edit(embed=embed)
 
@@ -99,11 +108,9 @@ class BuildSelect(discord.ui.Select):
             for cat in layout.get("categories", []):
                 category = await guild.create_category(cat["name"], reason="AI Build")
                 for ch_name in cat["channels"]:
-                    # Clean channel name to fit Discord rules
                     clean_name = ch_name.lower().replace(" ", "-").replace("#", "")
                     await guild.create_text_channel(clean_name, category=category, reason="AI Build")
 
-            # Done
             embed.title = "✅ BUILD COMPLETE"
             embed.description = f"Your **{build_type}** server is ready."
             embed.color = discord.Color.green()
