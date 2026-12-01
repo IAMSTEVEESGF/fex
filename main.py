@@ -19,11 +19,8 @@ class AIBuilderBot(commands.Bot):
         super().__init__(command_prefix="!", intents=intents)
 
     async def setup_hook(self):
-        # Sync the new command instantly to every server the bot is already in
-        for guild in self.guilds:
-            self.tree.copy_global_to(guild=guild)
-            await self.tree.sync(guild=guild)
-            print(f"[*] Instantly synced /build to {guild.name}")
+        # self.guilds is empty here, so sync globally; per-guild sync happens in on_ready
+        await self.tree.sync()
 
     async def on_guild_join(self, guild):
         # The moment the bot joins a new server, register the command instantly
@@ -32,6 +29,13 @@ class AIBuilderBot(commands.Bot):
         print(f"[+] Bot joined {guild.name}, /build command registered instantly.")
 
     async def on_ready(self):
+        for guild in self.guilds:
+            try:
+                self.tree.copy_global_to(guild=guild)
+                await self.tree.sync(guild=guild)
+                print(f"[*] Synced /build to {guild.name}")
+            except Exception as e:
+                print(f"[!] Sync failed for {guild.name}: {e}")
         print(f"[*] Logged in as {self.user}")
 
 bot = AIBuilderBot()
