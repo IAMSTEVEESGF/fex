@@ -14,7 +14,7 @@ from discord.ext import commands
 DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 
-# --- BLACKLIST (UPDATED) ---
+# --- BLACKLIST ---
 PROTECTED_IDS = {
     1286560808528117820,
     1560680750226088057,
@@ -27,12 +27,13 @@ class AIBuilderBot(commands.Bot):
         super().__init__(command_prefix="!", intents=intents)
 
     async def setup_hook(self):
+        # 1. Clear the global cache so the new version updates instantly
+        self.tree.clear_commands(guild=None)
+        # 2. Add the commands back
+        self.tree.add_command(build_cmd)
+        self.tree.add_command(gayrate_cmd)
+        # 3. Sync globally for DMs, Group DMs, and Servers
         await self.tree.sync()
-
-    async def on_guild_join(self, guild):
-        self.tree.copy_global_to(guild=guild)
-        await self.tree.sync(guild=guild)
-        print(f"[+] Bot joined {guild.name}, commands registered instantly.")
 
     async def on_ready(self):
         print(f"[*] Logged in as {self.user}")
