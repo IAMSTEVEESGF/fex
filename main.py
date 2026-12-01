@@ -47,7 +47,6 @@ DESIGNS = [
 async def generate_and_build(interaction: discord.Interaction, prompt_text: str, msg: discord.Message, build_type: str = "Custom"):
     guild = interaction.guild
     
-    # Pick random consistent designs for this build
     chosen_design = random.choice(DESIGNS)
     chosen_cat_design = random.choice(DESIGNS).replace("{emoji}", "📁")
 
@@ -134,54 +133,15 @@ async def generate_and_build(interaction: discord.Interaction, prompt_text: str,
         embed.color = discord.Color.red()
         await msg.edit(embed=embed)
 
-# --- THE DROPDOWN MENU ---
-class BuildSelect(discord.ui.Select):
-    def __init__(self):
-        options = [
-            discord.SelectOption(label="Gaming", description="Build a gaming community server"),
-            discord.SelectOption(label="Anime", description="Build an anime and manga server"),
-            discord.SelectOption(label="Coding", description="Build a developer and programming server"),
-            discord.SelectOption(label="E-girl / E-boy", description="Build an aesthetic social server"),
-            discord.SelectOption(label="Trading", description="Build a crypto and stock market server")
-        ]
-        super().__init__(placeholder="Select a server type...", min_values=1, max_values=1, options=options)
-
-    async def callback(self, interaction: discord.Interaction):
-        await interaction.response.defer()
-        build_type = self.values[0]
-        
-        embed = discord.Embed(
-            title="🏗️ NEXUS SERVER BUILDER",
-            description=f"🧠 **AI is generating a {build_type} layout...**\n\n*Please wait...*",
-            color=discord.Color.blue()
-        )
-        msg = await interaction.followup.send(embed=embed)
-        
-        prompt_text = f"Make a highly detailed {build_type} community server."
-        await generate_and_build(interaction, prompt_text, msg, build_type)
-
-class BuildView(discord.ui.View):
-    def __init__(self):
-        super().__init__(timeout=60)
-        self.add_item(BuildSelect())
-
 # --- THE SLASH COMMAND ---
 @bot.tree.command(name="build", description="Build a complete Discord server")
 @app_commands.checks.has_permissions(administrator=True)
 @app_commands.describe(
-    idea="Type your server idea, or type 'menu' to use the dropdown."
+    idea="Type your server idea (e.g., 'A Roblox car game server named Lexus')"
 )
 async def build_cmd(interaction: discord.Interaction, idea: str):
+    # THE FIX: Defer immediately to kill the 3-second timeout
     await interaction.response.defer()
-    
-    if idea.lower() == "menu":
-        embed = discord.Embed(
-            title="🏗️ NEXUS SERVER BUILDER",
-            description="Select the type of server you want to build below:",
-            color=discord.Color.from_rgb(43, 45, 49)
-        )
-        view = BuildView()
-        return await interaction.followup.send(embed=embed, view=view)
     
     embed = discord.Embed(
         title="🏗️ NEXUS SERVER BUILDER",
@@ -190,3 +150,6 @@ async def build_cmd(interaction: discord.Interaction, idea: str):
     )
     msg = await interaction.followup.send(embed=embed)
     await generate_and_build(interaction, idea, msg, "Custom")
+
+if __name__ == "__main__":
+    bot.run(DISCORD_TOKEN)
