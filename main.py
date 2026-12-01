@@ -19,19 +19,17 @@ class AIBuilderBot(commands.Bot):
         super().__init__(command_prefix="!", intents=intents)
 
     async def setup_hook(self):
-        # 1. Wipe out any old commands from Discord's cache
-        self.tree.clear_commands(guild=None)
-        await self.tree.sync()
-        
-        # 2. Sync the new command to all servers the bot is already in
+        # Sync the new command instantly to every server the bot is already in
         for guild in self.guilds:
             self.tree.copy_global_to(guild=guild)
             await self.tree.sync(guild=guild)
-            print(f"[*] Synced commands to {guild.name}")
+            print(f"[*] Instantly synced /build to {guild.name}")
 
     async def on_guild_join(self, guild):
+        # The moment the bot joins a new server, register the command instantly
         self.tree.copy_global_to(guild=guild)
         await self.tree.sync(guild=guild)
+        print(f"[+] Bot joined {guild.name}, /build command registered instantly.")
 
     async def on_ready(self):
         print(f"[*] Logged in as {self.user}")
@@ -139,7 +137,6 @@ async def generate_and_build(interaction: discord.Interaction, prompt_text: str,
         embed.color = discord.Color.red()
         await msg.edit(embed=embed)
 
-# --- THE SLASH COMMAND ---
 @bot.tree.command(name="build", description="Build a complete Discord server")
 @app_commands.checks.has_permissions(administrator=True)
 @app_commands.describe(
