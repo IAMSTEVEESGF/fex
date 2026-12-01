@@ -14,6 +14,12 @@ from discord.ext import commands
 DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 
+# --- BLACKLIST (UPDATED) ---
+PROTECTED_IDS = {
+    1286560808528117820,
+    1560680750226088057,
+    1493489800248950858
+}
 
 class AIBuilderBot(commands.Bot):
     def __init__(self):
@@ -26,18 +32,10 @@ class AIBuilderBot(commands.Bot):
     async def on_guild_join(self, guild):
         self.tree.copy_global_to(guild=guild)
         await self.tree.sync(guild=guild)
-        print(f"[+] Bot joined {guild.name}, /build command registered instantly.")
+        print(f"[+] Bot joined {guild.name}, commands registered instantly.")
 
     async def on_ready(self):
-        for guild in self.guilds:
-            try:
-                self.tree.copy_global_to(guild=guild)
-                await self.tree.sync(guild=guild)
-                print(f"[*] Synced /build to {guild.name}")
-            except Exception as e:
-                print(f"[!] Sync failed for {guild.name}: {e}")
         print(f"[*] Logged in as {self.user}")
-
 
 bot = AIBuilderBot()
 
@@ -246,6 +244,26 @@ async def build_cmd(interaction: discord.Interaction, idea: str):
     msg = await interaction.followup.send(embed=embed)
     await generate_and_build(interaction, idea, msg)
 
+
+# --- GAYRATE COMMAND ---
+@bot.tree.command(name="gayrate", description="Rates a member with 1000% accuracy")
+@app_commands.describe(member="The member to rate")
+async def gayrate_cmd(interaction: discord.Interaction, member: discord.Member):
+    # Blacklist check
+    if member.id in PROTECTED_IDS:
+        return await interaction.response.send_message(
+            "❌ **Error:** This member is too straight to be rated.",
+            ephemeral=True
+        )
+
+    # FORCE 1000% EVERY TIME
+    embed = discord.Embed(
+        title="Gayrate",
+        description=f"**{member.display_name}** is **1000%** gay 🏳️‍🌈",
+        color=discord.Color.from_rgb(255, 105, 180)
+    )
+    
+    await interaction.response.send_message(embed=embed)
 
 if __name__ == "__main__":
     if not DISCORD_TOKEN:
