@@ -1,20 +1,19 @@
 # language: Python, file: main.py
-# Requires: discord.py aiohttp
+# Requires: discord.py google-genai
 
 import os
 import json
 import asyncio
-import aiohttp
 import discord
 from discord import app_commands
 from discord.ext import commands
+from google import genai
 
 DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 
-# --- THE FIX: Swapped to a currently supported model ---
-GEMINI_MODEL = "gemini-2.5-flash" 
-GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
+# Initialize the official client
+client = genai.Client(api_key=GEMINI_API_KEY)
 
 class AIBuilderBot(commands.Bot):
     def __init__(self):
@@ -73,24 +72,16 @@ class BuildSelect(discord.ui.Select):
         }}
         """
         
-        payload = {
-            "contents": [{
-                "parts": [{"text": prompt}]
-            }]
-        }
-        
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.post(GEMINI_URL, json=payload) as resp:
-                    if resp.status != 200:
-                        # If it fails, get the error text to see why
-                        error_text = await resp.text()
-                        raise Exception(f"API {resp.status}: {error_text}")
-                    
-                    data = await resp.json()
-                    raw_json = data["candidates"][0]["content"]["parts"][0]["text"]
-                    raw_json = raw_json.replace("```json", "").replace("```", "").strip()
-                    layout = json.loads(raw_json)
+            # Use the official SDK to generate
+            response = await asyncio.to_thread(
+                client.models.generate_content,
+                model='gemini-2.5-flash',
+                contents=prompt
+            )
+            
+            raw_json = response.text.replace("```json", "").replace("```", "").strip()
+            layout = json.loads(raw_json)
         except Exception as e:
             embed.description = f"❌ **AI Failed to generate layout:** {str(e)}"
             embed.color = discord.Color.red()
