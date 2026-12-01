@@ -19,9 +19,14 @@ class AIBuilderBot(commands.Bot):
         super().__init__(command_prefix="!", intents=intents)
 
     async def setup_hook(self):
+        # THE FIX: Wipe the old command cache and force a clean sync
+        self.tree.clear_commands(guild=None)
+        await self.tree.sync()
+        
         for guild in self.guilds:
             self.tree.copy_global_to(guild=guild)
             await self.tree.sync(guild=guild)
+            print(f"[*] Synced commands to {guild.name}")
 
     async def on_guild_join(self, guild):
         self.tree.copy_global_to(guild=guild)
@@ -140,7 +145,6 @@ async def generate_and_build(interaction: discord.Interaction, prompt_text: str,
     idea="Type your server idea (e.g., 'A Roblox car game server named Lexus')"
 )
 async def build_cmd(interaction: discord.Interaction, idea: str):
-    # THE FIX: Defer immediately to kill the 3-second timeout
     await interaction.response.defer()
     
     embed = discord.Embed(
