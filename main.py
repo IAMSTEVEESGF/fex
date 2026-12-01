@@ -41,14 +41,13 @@ class AIBuilderBot(commands.Bot):
 
 bot = AIBuilderBot()
 
-# Choose one style per server build so channel names stay consistent within a round.
+# The user selected these exact channel designs. Pick one at the start of a
+# build and use the exact same design for every channel in that build.
 CHANNEL_DESIGNS = [
     "〘{emoji}〙・{name}",
-    "{emoji} ・ {name}",
+    "{emoji} ・{name}",
     "{emoji}┃{name}",
-    "「{emoji}」・{name}",
-    "〔{emoji}〕・{name}",
-    "⁞{emoji}⁞・{name}",
+    "〚{emoji}〛・{name}",
 ]
 
 CHANNEL_EMOJI_HINTS = [
@@ -71,7 +70,6 @@ CHANNEL_EMOJI_HINTS = [
 
 
 def emoji_for_channel_name(name: str, suggested_emoji: str = "💬") -> str:
-    """Choose an emoji based on channel purpose, falling back to the AI suggestion."""
     normalized = re.sub(r"[-_]+", " ", name.lower())
     for keywords, emoji in CHANNEL_EMOJI_HINTS:
         for keyword in keywords:
@@ -81,7 +79,6 @@ def emoji_for_channel_name(name: str, suggested_emoji: str = "💬") -> str:
 
 
 def clean_channel_name(name: str) -> str:
-    """Convert a channel name to a Discord-friendly slug."""
     name = re.sub(r"[#@]", "", name.strip().lower())
     return re.sub(r"\s+", "-", name).strip("-") or "channel"
 
@@ -99,9 +96,12 @@ async def generate_and_build(
         return await msg.edit(content="GEMINI_API_KEY is not configured in the hosting environment.")
 
     chosen_design = random.choice(CHANNEL_DESIGNS)
+
     prompt = f"""
 You are an expert Discord server architect. Build a server based on this idea: {prompt_text!r}.
 Make relevant, creative channel names and provide a suitable emoji for each channel.
+Do not invent or add another channel-name decoration style.
+For channel names, provide only a plain name and an emoji.
 Return only raw JSON, with no markdown or code fences, using exactly this structure:
 {{
   "roles": ["RoleName1", "RoleName2"],
@@ -152,7 +152,7 @@ Return only raw JSON, with no markdown or code fences, using exactly this struct
 
         for cat in layout.get("categories", []):
             cat_name = str(cat.get("name", "Category"))[:90]
-            category_name = chosen_design.format(emoji="📁", name=cat_name)
+            category_name = chosen_design.format(emoji="📁", name=clean_channel_name(cat_name))
             category = await guild.create_category(category_name[:100], reason="AI Build")
 
             for channel in cat.get("channels", []):
