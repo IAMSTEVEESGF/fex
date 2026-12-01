@@ -27,12 +27,9 @@ class AIBuilderBot(commands.Bot):
         super().__init__(command_prefix="!", intents=intents)
 
     async def setup_hook(self):
-        # 1. Clear the global cache so the new version updates instantly
+        # THE FIX: Clear the global cache to force an update, then sync globally.
+        # This is what makes it work in DMs, Group DMs, and Servers immediately.
         self.tree.clear_commands(guild=None)
-        # 2. Add the commands back
-        self.tree.add_command(build_cmd)
-        self.tree.add_command(gayrate_cmd)
-        # 3. Sync globally for DMs, Group DMs, and Servers
         await self.tree.sync()
 
     async def on_ready(self):
@@ -65,7 +62,6 @@ CHANNEL_EMOJI_HINTS = [
     (("off-topic", "off topic", "random"), "🎲"),
 ]
 
-
 def emoji_for_channel_name(name: str, suggested_emoji: str = "💬") -> str:
     normalized = re.sub(r"[-_]+", " ", name.lower())
     for keywords, emoji in CHANNEL_EMOJI_HINTS:
@@ -74,11 +70,9 @@ def emoji_for_channel_name(name: str, suggested_emoji: str = "💬") -> str:
                 return emoji
     return suggested_emoji or "💬"
 
-
 def clean_channel_name(name: str) -> str:
     name = re.sub(r"[#@]", "", name.strip().lower())
     return re.sub(r"\s+", "-", name).strip("-") or "channel"
-
 
 async def generate_layout(prompt_text: str):
     if not GEMINI_API_KEY:
@@ -101,7 +95,6 @@ Return only raw JSON, with no markdown or code fences, using exactly this struct
   ]
 }}
 """
-
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
         f"gemini-3-flash-preview:generateContent?key={GEMINI_API_KEY}"
@@ -116,7 +109,6 @@ Return only raw JSON, with no markdown or code fences, using exactly this struct
             raw_json = data["candidates"][0]["content"]["parts"][0]["text"]
             raw_json = raw_json.replace("```json", "").replace("```", "").strip()
             return json.loads(raw_json)
-
 
 def layout_preview(layout: dict, chosen_design: str) -> discord.Embed:
     embed = discord.Embed(
@@ -155,7 +147,6 @@ def layout_preview(layout: dict, chosen_design: str) -> discord.Embed:
         )
 
     return embed
-
 
 async def generate_and_build(
     interaction: discord.Interaction,
@@ -223,7 +214,7 @@ async def generate_and_build(
         embed.color = discord.Color.red()
         await msg.edit(embed=embed)
 
-
+# --- BUILD COMMAND ---
 @bot.tree.command(name="build", description="Generate or build a Discord server")
 @app_commands.describe(idea="Describe the Discord server you want")
 async def build_cmd(interaction: discord.Interaction, idea: str):
@@ -244,7 +235,6 @@ async def build_cmd(interaction: discord.Interaction, idea: str):
     embed = discord.Embed(title=title, description=description, color=discord.Color.blue())
     msg = await interaction.followup.send(embed=embed)
     await generate_and_build(interaction, idea, msg)
-
 
 # --- GAYRATE COMMAND ---
 @bot.tree.command(name="gayrate", description="Rates a member with 1000% accuracy")
