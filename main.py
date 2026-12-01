@@ -33,7 +33,6 @@ class AIBuilderBot(commands.Bot):
 bot = AIBuilderBot()
 
 # --- THE DESIGNS ---
-# The AI will pick an emoji for the channel, and we format it based on the chosen style
 DESIGNS = [
     "〘{emoji}〙・{name}",
     "「{emoji}」・{name}",
@@ -48,12 +47,10 @@ DESIGNS = [
 async def generate_and_build(interaction: discord.Interaction, prompt_text: str, msg: discord.Message, build_type: str = "Custom"):
     guild = interaction.guild
     
-    # 1. Pick a random design for this specific build
+    # Pick random consistent designs for this build
     chosen_design = random.choice(DESIGNS)
     chosen_cat_design = random.choice(DESIGNS).replace("{emoji}", "📁")
 
-    # 2. The Master Prompt
-    # We tell the AI to provide just the emoji and the raw name. WE handle the formatting.
     prompt = f"""
     You are an expert Discord server architect. 
     Build a server based on this exact idea: "{prompt_text}".
@@ -105,20 +102,15 @@ async def generate_and_build(interaction: discord.Interaction, prompt_text: str,
     await msg.edit(embed=embed)
 
     try:
-        # Create Roles
         for role_name in layout.get("roles", []):
             await guild.create_role(name=role_name, reason="AI Build")
 
-        # Create Categories and Channels
         for cat in layout.get("categories", []):
-            # Format Category Name
             cat_name_raw = cat["name"]
             cat_name_formatted = chosen_cat_design.format(emoji="📁", name=cat_name_raw)
-            
             category = await guild.create_category(cat_name_formatted, reason="AI Build")
             
             for ch in cat["channels"]:
-                # Handle both string arrays and object arrays from AI
                 if isinstance(ch, str):
                     ch_emoji = "💬"
                     ch_name_raw = ch
@@ -126,10 +118,7 @@ async def generate_and_build(interaction: discord.Interaction, prompt_text: str,
                     ch_emoji = ch.get("emoji", "💬")
                     ch_name_raw = ch.get("name", "chat")
                 
-                # Clean name
                 clean_name = ch_name_raw.lower().replace(" ", "-").replace("#", "")
-                
-                # Format using the chosen design for this build
                 formatted_channel_name = chosen_design.format(emoji=ch_emoji, name=clean_name)
                 
                 await guild.create_text_channel(formatted_channel_name, category=category, reason="AI Build")
@@ -162,8 +151,8 @@ class BuildSelect(discord.ui.Select):
         build_type = self.values[0]
         
         embed = discord.Embed(
-            title="🏗️ Lexus SERVER BUILDER",
-            description=f"🧠 **Lexus is generating a {build_type} layout...**\n\n*Please wait...*",
+            title="🏗️ NEXUS SERVER BUILDER",
+            description=f"🧠 **AI is generating a {build_type} layout...**\n\n*Please wait...*",
             color=discord.Color.blue()
         )
         msg = await interaction.followup.send(embed=embed)
@@ -180,27 +169,24 @@ class BuildView(discord.ui.View):
 @bot.tree.command(name="build", description="Build a complete Discord server")
 @app_commands.checks.has_permissions(administrator=True)
 @app_commands.describe(
-    idea="Type a custom idea (e.g., 'A Roblox car game server named Lexus')"
+    idea="Type your server idea, or type 'menu' to use the dropdown."
 )
-async def build_cmd(interaction: discord.Interaction, idea: str = None):
+async def build_cmd(interaction: discord.Interaction, idea: str):
     await interaction.response.defer()
     
-    if idea:
+    if idea.lower() == "menu":
         embed = discord.Embed(
-            title="🏗️ Lexus SERVER BUILDER",
-            description=f"🧠 **LEXUS is analyzing your idea:**\n*\"{idea}\"*\n\n*Please wait...*",
-            color=discord.Color.blue()
-        )
-        msg = await interaction.followup.send(embed=embed)
-        await generate_and_build(interaction, idea, msg, "Custom")
-    else:
-        embed = discord.Embed(
-            title="🏗️ Lexus SERVER BUILDER",
-            description="Select the type of server you want to build below, or use `/build idea: <your idea>` for a custom server:",
+            title="🏗️ NEXUS SERVER BUILDER",
+            description="Select the type of server you want to build below:",
             color=discord.Color.from_rgb(43, 45, 49)
         )
         view = BuildView()
-        await interaction.followup.send(embed=embed, view=view)
-
-if __name__ == "__main__":
-    bot.run(DISCORD_TOKEN)
+        return await interaction.followup.send(embed=embed, view=view)
+    
+    embed = discord.Embed(
+        title="🏗️ NEXUS SERVER BUILDER",
+        description=f"🧠 **AI is analyzing your idea:**\n*\"{idea}\"*\n\n*Please wait...*",
+        color=discord.Color.blue()
+    )
+    msg = await interaction.followup.send(embed=embed)
+    await generate_and_build(interaction, idea, msg, "Custom")
