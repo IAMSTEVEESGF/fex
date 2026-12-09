@@ -15,34 +15,41 @@ async def on_ready():
     print(f"[+] Logged in as {bot.user}")
     try:
         await bot.tree.sync()
-    except:
-        pass
+        print("[+] Commands synced globally.")
+    except Exception as e:
+        print(f"[-] Sync error: {e}")
 
 @bot.tree.command(name="dmspam", description="Spams the current chat.")
+# These flags allow User Install in DMs and Group Chats
 @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 @app_commands.allowed_installs(guilds=True, users=True)
 async def dmspam(interaction: discord.Interaction):
     
-    # Send an ephemeral message so the chat isn't cluttered with the confirmation
-    await interaction.response.send_message("Spamming now...", ephemeral=True)
+    # Send the confirmation
+    await interaction.response.send_message("Executing...", ephemeral=True)
 
     payload = "█" * 1900
     channel = interaction.channel
     
+    # FORCE the bot to grab the channel directly instead of relying on cache
+    try:
+        target_channel = await bot.fetch_channel(channel.id)
+    except:
+        target_channel = channel
+
     for i in range(15): 
         try:
-            # Using await guarantees it sends before moving to the next loop
-            await channel.send(payload)
+            # Send the message using the forced channel object
+            await target_channel.send(payload)
             print(f"[+] Sent brick {i+1}/15")
-        except discord.HTTPException as e:
-            print(f"[-] Failed on brick {i+1}: {e.text}")
-            break # Stop if we get rate limited
+        except discord.Forbidden:
+            print(f"[-] Missing Access on brick {i+1}: The Group Chat is blocking the bot.")
+            break
         except Exception as e:
             print(f"[-] Error: {e}")
             break
             
-        # Wait 1 second between each message to bypass the 5 messages per 5 seconds limit
-        await asyncio.sleep(1.0)
+        await asyncio.sleep(0.8)
 
     print("[+] Done.")
 
