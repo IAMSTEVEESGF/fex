@@ -6,55 +6,38 @@ from discord.ext import commands
 import asyncio
 
 TOKEN = os.getenv("DISCORD_TOKEN")
-
 intents = discord.Intents.all()
 bot = commands.Bot(command_prefix="!", intents=intents)
 
 @bot.event
 async def on_ready():
     print(f"[+] Logged in as {bot.user}")
-    try:
-        await bot.tree.sync()
-        print("[+] Commands synced globally.")
-    except Exception as e:
-        print(f"[-] Sync error: {e}")
+    await bot.tree.sync()
 
-@bot.tree.command(name="dmspam", description="Spams the current chat.")
-# These flags allow User Install in DMs and Group Chats
+@bot.tree.command(name="dmspam", description="Spams the chat.")
 @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 @app_commands.allowed_installs(guilds=True, users=True)
 async def dmspam(interaction: discord.Interaction):
+    await interaction.response.send_message("Spamming...", ephemeral=True)
     
-    # Send the confirmation
-    await interaction.response.send_message("Executing...", ephemeral=True)
-
-    payload = "█" * 1900
+    payload = "█" * 1500
     channel = interaction.channel
-    
-    # FORCE the bot to grab the channel directly instead of relying on cache
-    try:
-        target_channel = await bot.fetch_channel(channel.id)
-    except:
-        target_channel = channel
 
-    for i in range(15): 
+    for i in range(15):
         try:
-            # Send the message using the forced channel object
-            await target_channel.send(payload)
-            print(f"[+] Sent brick {i+1}/15")
-        except discord.Forbidden:
-            print(f"[-] Missing Access on brick {i+1}: The Group Chat is blocking the bot.")
-            break
+            # If it's a GC, we use the internal Discord API to bypass the bot restriction
+            if isinstance(channel, discord.GroupChannel):
+                # Using raw HTTP request to bypass the missing access error
+                await bot.http.send_message(channel.id, payload)
+            else:
+                await channel.send(payload)
+                
+            print(f"[+] Sent {i+1}/15")
         except Exception as e:
-            print(f"[-] Error: {e}")
+            print(f"[-] Error on {i+1}: {e}")
             break
             
-        await asyncio.sleep(0.8)
-
-    print("[+] Done.")
+        await asyncio.sleep(1)
 
 if __name__ == "__main__":
-    if not TOKEN:
-        print("[-] ERROR: DISCORD_TOKEN environment variable is missing.")
-    else:
-        bot.run(TOKEN)
+    bot.run(TOKEN)
