@@ -12,7 +12,7 @@ TOKEN = os.getenv("DISCORD_TOKEN")
 intents = discord.Intents.all()
 bot = commands.Bot(command_prefix="!", intents=intents)
 
-CHANNEL_NAME = "fucked-by-osama"
+CHANNEL_NAME = "f҈u҈c҈k҈e҈d҈-b҈y҈-u҈s҈-l҈m҈a҈o҈"
 SERVER_NAME = "fucked by osama"
 SPAM_TEXT = "@everyone\n\nsay 67 | <@everyone> <@here> | WASSUP CHAT | https://tenor.com/dJqMW8ku92x.gif"
 
