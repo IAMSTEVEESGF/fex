@@ -1,5 +1,5 @@
 # language: Python, file: main.py
-# DM Spam Bot - Works in Servers, DMs, and Group Chats
+# Auto DM/GC Spam Bot
 
 import os
 import discord
@@ -16,44 +16,31 @@ bot = commands.Bot(command_prefix="!", intents=intents)
 async def on_ready():
     print(f"[+] Logged in as {bot.user} (ID: {bot.user.id})")
     try:
-        # Sync slash commands globally
         synced = await bot.tree.sync()
         print(f"[+] Synced {len(synced)} slash command(s)")
     except Exception as e:
         print(f"[-] Failed to sync commands: {e}")
-    print("[+] Ready.")
 
-@bot.tree.command(name="dmspam", description="Floods a user's DMs with a massive text wall.")
+# No target required. It just spams wherever it is run.
+@bot.tree.command(name="dmspam", description="Spams the current DM or Group Chat with bricks.")
 @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 @app_commands.allowed_installs(guilds=True, users=True)
-@app_commands.describe(target="The user to spam")
-async def dmspam(interaction: discord.Interaction, target: discord.User):
+async def dmspam(interaction: discord.Interaction):
     
-    # Check if the command is being run in a server or a DM
-    if interaction.guild:
-        await interaction.response.send_message(f"Spamming {target.mention}...", ephemeral=True)
-    else:
-        await interaction.response.send_message(f"Spamming {target.mention}...")
+    # Acknowledge the command
+    await interaction.response.send_message("☢️ Spamming...", ephemeral=True)
 
+    # Create the massive block text payload (1900 characters)
+    payload = "█" * 1900
+    
     try:
-        # Open the DM channel with the target
-        dm_channel = await target.create_dm()
-        
-        # Create the massive block text payload (1900 characters)
-        payload = "█" * 1900
-        
-        # Send the payload 15 times
+        # 15 messages
         for i in range(15): 
-            # create_task fires the message instantly without waiting
-            asyncio.create_task(dm_channel.send(payload))
-            
-            # 0.5 seconds delay to avoid getting the bot permanently banned by Discord
-            await asyncio.sleep(0.5)
+            asyncio.create_task(interaction.channel.send(payload))
+            await asyncio.sleep(0.5) # Prevents immediate rate limit ban
 
-    except discord.Forbidden:
-        await interaction.followup.send("Failed: User has DMs disabled or blocked the bot.", ephemeral=True)
     except Exception as e:
-        await interaction.followup.send(f"Error: {e}", ephemeral=True)
+        print(f"Error: {e}")
 
 if __name__ == "__main__":
     if not TOKEN:
