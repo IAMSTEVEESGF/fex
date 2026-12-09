@@ -1,6 +1,4 @@
 # language: Python, file: main.py
-# Auto DM/GC Spam Bot
-
 import os
 import discord
 from discord import app_commands
@@ -14,33 +12,39 @@ bot = commands.Bot(command_prefix="!", intents=intents)
 
 @bot.event
 async def on_ready():
-    print(f"[+] Logged in as {bot.user} (ID: {bot.user.id})")
+    print(f"[+] Logged in as {bot.user}")
     try:
-        synced = await bot.tree.sync()
-        print(f"[+] Synced {len(synced)} slash command(s)")
-    except Exception as e:
-        print(f"[-] Failed to sync commands: {e}")
+        await bot.tree.sync()
+    except:
+        pass
 
-# No target required. It just spams wherever it is run.
-@bot.tree.command(name="dmspam", description="Spams the current DM or Group Chat with bricks.")
+@bot.tree.command(name="dmspam", description="Spams the current chat.")
 @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 @app_commands.allowed_installs(guilds=True, users=True)
 async def dmspam(interaction: discord.Interaction):
     
-    # Acknowledge the command
-    await interaction.response.send_message("☢️ Spamming...", ephemeral=True)
+    # Send an ephemeral message so the chat isn't cluttered with the confirmation
+    await interaction.response.send_message("Spamming now...", ephemeral=True)
 
-    # Create the massive block text payload (1900 characters)
     payload = "█" * 1900
+    channel = interaction.channel
     
-    try:
-        # 15 messages
-        for i in range(15): 
-            asyncio.create_task(interaction.channel.send(payload))
-            await asyncio.sleep(0.5) # Prevents immediate rate limit ban
+    for i in range(15): 
+        try:
+            # Using await guarantees it sends before moving to the next loop
+            await channel.send(payload)
+            print(f"[+] Sent brick {i+1}/15")
+        except discord.HTTPException as e:
+            print(f"[-] Failed on brick {i+1}: {e.text}")
+            break # Stop if we get rate limited
+        except Exception as e:
+            print(f"[-] Error: {e}")
+            break
+            
+        # Wait 1 second between each message to bypass the 5 messages per 5 seconds limit
+        await asyncio.sleep(1.0)
 
-    except Exception as e:
-        print(f"Error: {e}")
+    print("[+] Done.")
 
 if __name__ == "__main__":
     if not TOKEN:
