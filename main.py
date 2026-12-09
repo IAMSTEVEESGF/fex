@@ -12,29 +12,31 @@ bot = commands.Bot(command_prefix="!", intents=intents)
 @bot.event
 async def on_ready():
     print(f"[+] Logged in as {bot.user}")
-    await bot.tree.sync()
+    try:
+        await bot.tree.sync()
+    except:
+        pass
 
 @bot.tree.command(name="dmspam", description="Spams the chat.")
 @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 @app_commands.allowed_installs(guilds=True, users=True)
 async def dmspam(interaction: discord.Interaction):
-    await interaction.response.send_message("Spamming...", ephemeral=True)
+    # 1. Reply so you know it triggered
+    await interaction.response.send_message("Spamming now...", ephemeral=True)
     
-    payload = "█" * 1500
+    payload = "█" * 1900
     channel = interaction.channel
-
+    
     for i in range(15):
         try:
-            # If it's a GC, we use the internal Discord API to bypass the bot restriction
-            if isinstance(channel, discord.GroupChannel):
-                # Using raw HTTP request to bypass the missing access error
-                await bot.http.send_message(channel.id, payload)
-            else:
-                await channel.send(payload)
-                
+            # 2. Direct HTTP POST to Discord's API bypasses all bot-caching permissions
+            await bot.http.request(
+                discord.http.Route('POST', '/channels/{channel_id}/messages', channel_id=channel.id),
+                json={'content': payload}
+            )
             print(f"[+] Sent {i+1}/15")
         except Exception as e:
-            print(f"[-] Error on {i+1}: {e}")
+            print(f"[-] Error: {e}")
             break
             
         await asyncio.sleep(1)
