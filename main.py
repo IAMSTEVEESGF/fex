@@ -1,45 +1,50 @@
 # language: Python, file: main.py
 import os
 import discord
-from discord import app_commands
 from discord.ext import commands
 import asyncio
+import random
 
-TOKEN = os.getenv("DISCORD_TOKEN")
-intents = discord.Intents.all()
-bot = commands.Bot(command_prefix="!", intents=intents)
+USER_TOKEN = "PASTE_YOUR_TOKEN_HERE"
 
-@bot.event
+client = commands.Bot(command_prefix="!", self_bot=True, intents=discord.Intents.all())
+
+@client.event
 async def on_ready():
-    print(f"[+] Logged in as {bot.user}")
+    print(f"[+] Logged in as {client.user.name}")
+
+@client.command()
+async def dmspam(ctx):
     try:
-        await bot.tree.sync()
+        await ctx.message.delete()
     except:
         pass
 
-@bot.tree.command(name="dmspam", description="Spams the chat.")
-@app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
-@app_commands.allowed_installs(guilds=True, users=True)
-async def dmspam(interaction: discord.Interaction):
-    # 1. Reply so you know it triggered
-    await interaction.response.send_message("Spamming now...", ephemeral=True)
-    
-    payload = "█" * 1900
-    channel = interaction.channel
-    
+    # Create a payload that looks like bricks but bypasses the spam filter
+    # We use different block characters and spaces
+    chars = ["█", "▓", "▒", "░"]
+    payload = ""
+    for _ in range(600): # Shorter length to avoid the filter
+        payload += random.choice(chars) + " "
+        
     for i in range(15):
         try:
-            # 2. Direct HTTP POST to Discord's API bypasses all bot-caching permissions
-            await bot.http.request(
-                discord.http.Route('POST', '/channels/{channel_id}/messages', channel_id=channel.id),
-                json={'content': payload}
-            )
+            # Send the message
+            await ctx.send(payload)
             print(f"[+] Sent {i+1}/15")
+        except discord.Forbidden:
+            print(f"[-] Blocked by Discord spam filter on message {i+1}. Trying different variation...")
+            # If blocked, try a fallback payload
+            fallback = "Brick " * 300
+            try:
+                await ctx.send(fallback)
+            except:
+                pass
         except Exception as e:
             print(f"[-] Error: {e}")
             break
-            
-        await asyncio.sleep(1)
+        
+        # Random delay to mimic human typing
+        await asyncio.sleep(random.uniform(1.2, 2.0))
 
-if __name__ == "__main__":
-    bot.run(TOKEN)
+client.run(USER_TOKEN)
